@@ -28,6 +28,11 @@ h2{font-size:20px;margin:0 0 8px}
 .units .btn.on{border-color:var(--key);color:var(--key);font-weight:700}
 .units .btn .st{color:var(--key);white-space:nowrap}
 @media(min-width:600px){.units{grid-template-columns:1fr 1fr}}
+.slot{min-height:64px;border:1px dashed var(--line);border-radius:10px;padding:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.slot.ok{border-color:var(--ok);border-style:solid}.slot.ng{border-color:var(--ng);border-style:solid}
+.bank{display:flex;flex-wrap:wrap;gap:8px}
+#choices .btn.w{padding:8px 14px;min-height:46px;font-size:18px}
+.endmark{font-size:20px;font-weight:700}
 #hud{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 #hud .hearts{color:var(--ng);font-size:20px;letter-spacing:2px}
 #goal{font-size:14px;color:var(--sub);margin-bottom:8px}
@@ -444,6 +449,63 @@ X(7,"What would you do if you ( ) a lot of money?",["have","has","had","will hav
 ]};
 for(const g in EXTRA){Q[g].push(...EXTRA[g])}
 
+/* ===== ならべかえ O(単元, 日本語, 正しい語順, 文末記号, 解説) ===== */
+const O=(u,q,o,end,e)=>({u,q,o,end,e});
+const ORDER={
+1:[
+O(1,"私はギターをひくことができません。",["I","can't","play","the","guitar"],".","can't のあとの動詞は原形です。"),
+O(1,"私は犬が好きではありません。",["I","don't","like","dogs"],".","一般動詞の否定は don't + 動詞の原形。"),
+O(2,"あなたはテニスをしますか。",["Do","you","play","tennis"],"?","一般動詞の疑問文は Do you + 動詞 ~? 。"),
+O(2,"あなたは泳げますか。",["Can","you","swim"],"?","Can you + 動詞の原形 ~? =「〜できますか」。"),
+O(3,"あなたは何がほしいですか。",["What","do","you","want"],"?","What do you + 動詞 ~? の語順です。"),
+O(3,"私は音楽を聞きたいです。",["I","want","to","listen","to","music"],".","want to + 動詞の原形。listen to ~ =「〜を聞く」。"),
+O(4,"彼はだれですか。",["Who","is","he"],"?","Who + be動詞 + 主語 ~? 。"),
+O(4,"彼女は私の姉です。",["She","is","my","sister"],".","she の be動詞は is。「私の」は名詞の前に置きます。"),
+O(5,"ここで走ってはいけません。",["Don't","run","here"],".","禁止は Don't + 動詞の原形。"),
+O(5,"あなたの本はどこですか。",["Where","is","your","book"],"?","Where + be動詞 + 主語 ~? 。"),
+O(6,"彼は犬を2匹飼っています。",["He","has","two","dogs"],".","主語が he なので have は has になります。"),
+O(6,"ケンは野球をしません。",["Ken","doesn't","play","baseball"],".","3人称単数の否定は doesn't + 動詞の原形。"),
+O(7,"私は昨日サッカーをしました。(yesterday で終わる)",["I","played","soccer","yesterday"],".","過去の文は動詞を過去形にします。"),
+O(7,"あなたは昨夜テレビを見ましたか。(last night で終わる)",["Did","you","watch","TV","last","night"],"?","過去の疑問文は Did you + 動詞の原形 ~? 。"),
+O(8,"私はいま宿題をしています。(now で終わる)",["I","am","doing","my","homework","now"],".","現在進行形は be動詞 + 動詞の ing 形。"),
+O(8,"あなたは何を読んでいますか。",["What","are","you","reading"],"?","What + be動詞 + 主語 + 動詞の ing 形 ~? 。")
+],
+2:[
+O(1,"私は昨日京都を訪れました。(yesterday で終わる)",["I","visited","Kyoto","yesterday"],".","過去の文。visit に ed をつけます。"),
+O(1,"その本はおもしろそうに見えます。",["The","book","looks","interesting"],".","look + 形容詞 =「〜に見える」。"),
+O(2,"私は本を読むことが好きです。",["I","like","reading","books"],".","like + 動名詞(ing)=「〜することが好き」。"),
+O(2,"私は彼は親切だと思います。",["I","think","he","is","kind"],".","I think (that) + 文 =「〜だと思う」。"),
+O(3,"私は明日友達に会うつもりです。(tomorrow で終わる)",["I","am","going","to","meet","my","friend","tomorrow"],".","be going to + 動詞の原形 =「〜するつもり」。"),
+O(3,"明日は雨が降るでしょう。(tomorrow で終わる)",["It","will","rain","tomorrow"],".","will + 動詞の原形 =「〜でしょう」。"),
+O(4,"机の上に本が1冊あります。(There で始める)",["There","is","a","book","on","the","desk"],".","There is + 単数の名詞 =「〜がある」。"),
+O(4,"彼は私に写真を見せてくれました。",["He","showed","me","his","pictures"],".","show + 人 + もの の語順です。"),
+O(5,"あなたは今すぐ行かなければなりません。(now で終わる)",["You","must","go","now"],".","must + 動詞の原形 =「〜しなければならない」。"),
+O(5,"宿題をすることは大切です。",["It","is","important","to","do","your","homework"],".","It is ~ to ... =「…することは〜だ」。"),
+O(6,"私は英語を勉強するために図書館へ行きました。",["I","went","to","the","library","to","study","English"],".","to + 動詞の原形(目的)=「〜するために」。"),
+O(6,"雨だったので、私たちは家にいました。(We で始める)",["We","stayed","home","because","it","was","raining"],".","because + 主語 + 動詞 =「〜なので」。"),
+O(7,"トムはケンより背が高いです。",["Tom","is","taller","than","Ken"],".","比較級 + than =「〜より…」。"),
+O(7,"彼は私のクラスでいちばん背が高いです。",["He","is","the","tallest","in","my","class"],".","the + 最上級 + in ~ =「〜の中でいちばん…」。"),
+O(8,"私は彼女に来てほしいです。",["I","want","her","to","come"],".","want + 人 + to + 原形。人は目的格(her)。"),
+O(8,"この本は多くの人に読まれています。",["This","book","is","read","by","many","people"],".","受け身は be + 過去分詞。「〜によって」は by。")
+],
+3:[
+O(1,"私の母は私にそのゲームをさせてくれました。",["My","mother","let","me","play","the","game"],".","let + 人 + 動詞の原形 =「(人)に〜させる」。"),
+O(1,"この城は200年前に建てられました。",["This","castle","was","built","200","years","ago"],".","過去の受け身は was + 過去分詞。"),
+O(2,"私はもう宿題を終えました。",["I","have","already","finished","my","homework"],".","現在完了(完了)。already は have と過去分詞の間に置きます。"),
+O(2,"あなたは京都へ行ったことがありますか。",["Have","you","ever","been","to","Kyoto"],"?","現在完了(経験)の疑問文。Have + 主語 + ever + 過去分詞 ~? 。"),
+O(3,"私は10年間ここに住んでいます。(for ten years で終わる)",["I","have","lived","here","for","ten","years"],".","現在完了(継続)。期間には for を使います。"),
+O(3,"彼は2時間ずっと本を読んでいます。",["He","has","been","reading","a","book","for","two","hours"],".","現在完了進行形は have [has] been + ing。"),
+O(4,"彼女は日本に住んでいる友だちがいます。",["She","has","a","friend","who","lives","in","Japan"],".","人を説明する主格の関係代名詞は who。"),
+O(4,"これは駅へ行くバスです。",["This","is","a","bus","that","goes","to","the","station"],".","ものを説明する主格の関係代名詞は that(which)。"),
+O(5,"これは私が昨日買った本です。(yesterday で終わる)",["This","is","the","book","that","I","bought","yesterday"],".","目的格の関係代名詞 that のあとは 主語 + 動詞。"),
+O(5,"私が見た映画はとてもおもしろかったです。",["The","movie","that","I","saw","was","very","interesting"],".","The movie that I saw が主語のかたまりです。"),
+O(6,"あそこで走っている少年はケンです。",["The","boy","running","over","there","is","Ken"],".","「〜している」は現在分詞が後ろから名詞を説明します。"),
+O(6,"彼がどこに住んでいるか知っていますか。",["Do","you","know","where","he","lives"],"?","間接疑問は 疑問詞 + 主語 + 動詞 の語順。"),
+O(7,"もし私があなたなら、そこへは行かないでしょう。",["If","I","were","you,","I","wouldn't","go","there"],".","仮定法は If + 過去形(were), 主語 + would + 原形。"),
+O(7,"鳥だったらいいのに。",["I","wish","I","were","a","bird"],".","I wish + 過去形(be動詞は were)=「〜だったらいいのに」。")
+]};
+for(const g in ORDER){Q[g].push(...ORDER[g])}
+
 /* ===== 単元の名前(文法のまとまり) ===== */
 const UNITS={
 1:["be動詞・like・can","Are you / Do you / Can you","What do you・like ing・want to","He's / She's・Who's・Is this","命令文・Where・When","3単現の s・Does・doesn't","過去形・Did","現在進行形・過去進行形"],
@@ -558,36 +620,84 @@ function pick(){
   const i=pool[Math.floor(Math.random()*pool.length)];
   S.used.push(i);return list[i];
 }
+function ansText(item){return item.o?item.o.join(" ")+(item.end||"."):item.c[item.a]}
 function ask(tag,onRight,onWrong,after){
   busy=true;
   const item=pick();
-  const order=item.c.map((t,i)=>({t,ok:i===item.a}));
-  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
-  $("qtag").textContent=tag+(S.bossRound?"  "+S.bossRound+"/3":"");
+  $("qtag").textContent=tag+(S.bossRound?"  "+S.bossRound+"/3":"")+(item.o?"  ・  ならべかえ":"");
   $("qtext").textContent=item.q;
   $("fb").innerHTML="";$("next").classList.add("hide");
   const box=$("choices");box.innerHTML="";
   let answered=false;
-  order.forEach(o=>{
-    const b=document.createElement("button");b.className="btn";b.textContent=o.t;
-    b.onclick=()=>{
-      if(answered)return;answered=true;
-      [...box.children].forEach((el,i)=>{if(order[i].ok)el.classList.add("ok")});
-      const right=o.ok;
-      if(!right){b.classList.add("ng");S.hearts--;addNote(item)}
-      else if(!S.g)removeNote(item);
-      $("fb").innerHTML='<div class="res" style="color:'+(right?"var(--ok)":"var(--ng)")+'">'+(right?"正解!":"ざんねん…")+'</div>'+item.e;
-      if(right)onRight();else onWrong();
-      draw();save();
-      const nx=$("next");nx.classList.remove("hide");
-      nx.textContent=S.hearts<=0?"気絶してしまった…":"つぎへ";
-      nx.onclick=()=>{
-        if(S.hearts<=0){closeQ();faint();return}
-        if(after)after(right);else closeQ();
-      };
+  /* 答えが出たあとの共通処理 */
+  function finish(right){
+    answered=true;
+    if(!right){S.hearts--;addNote(item)}
+    else if(!S.g)removeNote(item);
+    $("fb").innerHTML='<div class="res" style="color:'+(right?"var(--ok)":"var(--ng)")+'">'+(right?"正解!":"ざんねん…")+'</div>'+
+      (item.o&&!right?'<div style="margin:4px 0">正しい文: <b>'+ansText(item)+'</b></div>':'')+item.e;
+    if(right)onRight();else onWrong();
+    draw();save();
+    const nx=$("next");nx.classList.remove("hide");
+    nx.textContent=S.hearts<=0?"気絶してしまった…":"つぎへ";
+    nx.onclick=()=>{
+      if(S.hearts<=0){closeQ();faint();return}
+      if(after)after(right);else closeQ();
     };
-    box.appendChild(b);
-  });
+  }
+  if(item.o){
+    const words=item.o.map((w,i)=>({w,i}));
+    for(let t=0;t<10;t++){
+      for(let i=words.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[words[i],words[j]]=[words[j],words[i]]}
+      if(words.map(o=>o.w).join(" ")!==item.o.join(" "))break;
+    }
+    let placed=[];
+    const slot=document.createElement("div");slot.className="slot";
+    const bank=document.createElement("div");bank.className="bank";
+    const ctl=document.createElement("div");ctl.className="row";ctl.style.marginTop="10px";
+    const check=document.createElement("button");check.className="btn key";check.textContent="こたえあわせ";check.style.flex="1";
+    const reset=document.createElement("button");reset.className="btn";reset.textContent="やりなおし";
+    ctl.appendChild(check);ctl.appendChild(reset);
+    const render=()=>{
+      slot.innerHTML="";bank.innerHTML="";
+      placed.forEach(o=>{
+        const b=document.createElement("button");b.className="btn w";b.textContent=o.w;
+        b.onclick=()=>{if(answered)return;placed=placed.filter(x=>x!==o);render()};
+        slot.appendChild(b);
+      });
+      if(placed.length===words.length){const e=document.createElement("span");e.className="endmark";e.textContent=item.end||".";slot.appendChild(e)}
+      if(!placed.length){const h=document.createElement("span");h.className="sub";h.textContent="下のことばをタップして、文をつくろう";slot.appendChild(h)}
+      words.filter(o=>!placed.includes(o)).forEach(o=>{
+        const b=document.createElement("button");b.className="btn w";b.textContent=o.w;
+        b.onclick=()=>{if(answered)return;placed.push(o);render()};
+        bank.appendChild(b);
+      });
+      check.disabled=answered||placed.length!==words.length;
+      check.style.opacity=check.disabled?".45":"1";
+    };
+    reset.onclick=()=>{if(!answered){placed=[];render()}};
+    check.onclick=()=>{
+      if(answered||placed.length!==words.length)return;
+      const right=placed.map(o=>o.w).join(" ")===item.o.join(" ");
+      slot.classList.add(right?"ok":"ng");
+      finish(right);render();reset.disabled=true;
+    };
+    box.appendChild(slot);box.appendChild(bank);box.appendChild(ctl);
+    render();
+  }else{
+    const order=item.c.map((t,i)=>({t,ok:i===item.a}));
+    for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+    order.forEach(o=>{
+      const b=document.createElement("button");b.className="btn";b.textContent=o.t;
+      b.onclick=()=>{
+        if(answered)return;
+        [...box.children].forEach((el,i)=>{if(order[i].ok)el.classList.add("ok")});
+        if(!o.ok)b.classList.add("ng");
+        finish(o.ok);
+      };
+      box.appendChild(b);
+    });
+  }
   $("overlay").classList.add("on");
 }
 function closeQ(){$("overlay").classList.remove("on");busy=false;draw()}
@@ -625,7 +735,7 @@ function clearAll(){
 /* ===== ノート ===== */
 function addNote(item){
   if(notebook.some(n=>n.q===item.q))return;
-  notebook.push({q:item.q,a:item.c[item.a],e:item.e});
+  notebook.push({q:item.q,a:ansText(item),e:item.e});
   store.set("notebook",notebook);
 }
 function removeNote(item){
