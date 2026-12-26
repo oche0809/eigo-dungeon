@@ -22,7 +22,8 @@ h2{font-size:20px;margin:0 0 8px}
 #title{margin:auto;width:100%;max-width:480px;display:flex;flex-direction:column;gap:14px}
 .grades{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .grades .btn{padding:16px 0;font-size:18px}
-.grades .btn.on{border-color:var(--key);color:var(--key);font-weight:700}
+.grades .btn.on,.vbtn.on{border-color:var(--key);color:var(--key);font-weight:700}
+.vlabel{font-size:14px;margin:0 0 6px}.vrow{display:flex;flex-wrap:wrap;gap:6px}.vrow .btn{width:auto;flex:1 1 40%}
 .units{display:grid;grid-template-columns:1fr;gap:6px}
 .units .btn{text-align:left;padding:8px 12px;min-height:44px;display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:15px}
 .units .btn.on{border-color:var(--key);color:var(--key);font-weight:700}
@@ -96,7 +97,9 @@ h2{font-size:20px;margin:0 0 8px}
     <div class="units" id="units"></div>
     <div class="sub" style="margin-top:8px" id="unithint"></div>
   </div>
-  <button class="btn key" id="start">はじめる</button>
+  <div class="panel" id="voicebox"></div>
+  <a class="btn key" id="to3d" href="world.html" style="display:block;text-align:center;text-decoration:none;padding-top:12px">3Dで遊ぶ(えいごの島)</a>
+  <button class="btn key" id="start">かんたんモード(2D)ではじめる</button>
   <button class="btn" id="cont">つづきから</button>
   <button class="btn" id="retry">まちがいノートで再挑戦</button>
   <button class="btn" id="opensend">せんせいに記録を送る</button>
@@ -174,6 +177,7 @@ h2{font-size:20px;margin:0 0 8px}
 
 <script src="questions.js"></script>
 <script src="codec.js"></script>
+<script src="quiz.js"></script>
 <script>
 /* ===== マップ ===== */
 const BASE=[
@@ -190,12 +194,9 @@ const flipH=m=>m.map(r=>[...r].reverse().join(""));
 const flipV=m=>[...m].reverse();
 const FLOORS=[BASE,flipH(BASE),flipV(BASE)];
 const NEED=4;
-const $=id=>document.getElementById(id);
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 let S=null;
 let grade=store.get("grade",1);
-let notebook=store.get("notebook",[]);
 
 function newGame(g,unit){
   S={g,unit:unit||0,floor:0,hearts:3,correct:0,done:{},boss:false,used:[],pos:null,bossRound:0,pool:null};
@@ -283,36 +284,6 @@ function pick(){
   const i=pool[Math.floor(Math.random()*pool.length)];
   S.used.push(i);return list[i];
 }
-/* ===== 読み上げ(端末の音声。通信・料金なし) ===== */
-const TTS=("speechSynthesis" in window)&&typeof SpeechSynthesisUtterance!=="undefined";
-let voice=null;
-function pickVoice(){if(!TTS)return;const vs=speechSynthesis.getVoices();voice=vs.find(v=>/^en[-_]US/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null}
-if(TTS){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
-function speak(t,rate){
-  if(!TTS||!t)return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";if(voice)u.voice=voice;u.rate=rate||0.9;speechSynthesis.speak(u)}catch(e){}
-}
-function addSpeak(row,t,label,rate,key){
-  const b=document.createElement("button");b.className="btn"+(key?" key":"");b.textContent=label;
-  b.onclick=()=>speak(t,rate);row.appendChild(b);
-}
-/* 読み上げる英文(4択の穴うめは、答えを入れた文) */
-function speakText(item){
-  if(item.l)return item.l;
-  if(item.o)return item.o.join(" ")+(item.end||".");
-  if(!/\( \)/.test(item.q))return "";
-  let t=item.q.replace(/\([^()]*[ぁ-んァ-ヶ一-龥][^()]*\)/g,"").replace("( )",item.c[item.a]).trim();
-  return /[ぁ-んァ-ヶ一-龥「」]/.test(t)?"":t;
-}
-/* ===== 学習の記録(この端末の中だけ。先生に送るときは「記録コード」にして貼る) ===== */
-function record(item,right){
-  try{
-    const L=store.get("log",{s:{},m:{}});L.s=L.s||{};L.m=L.m||{};
-    const k=item.g+"-"+item.u+"-"+item.t;const a=L.s[k]||[0,0];a[0]++;if(right)a[1]++;L.s[k]=a;
-    const m=L.m[item.id]||[0,0];m[0]++;if(!right)m[1]++;L.m[item.id]=m;
-    L.last=Date.now();store.set("log",L);
-  }catch(e){}
-}
 async function buildCode(){
   const L=store.get("log",{s:{},m:{}});
   const who=store.get("who",{g:1,k:"",n:"",name:""});
@@ -322,92 +293,15 @@ async function buildCode(){
     s:L.s||{},m:Object.fromEntries(miss),p:stamps,nb:notebook.length};
   return {code:await makeCode(payload),total:Object.values(L.s||{}).reduce((a,v)=>a+v[0],0)};
 }
-function ansText(item){return item.o?item.o.join(" ")+(item.end||"."):item.c[item.a]}
 function ask(tag,onRight,onWrong,after){
   busy=true;
-  const item=pick();
-  $("qtag").textContent=tag+(S.bossRound?"  "+S.bossRound+"/3":"")+(item.o?"  ・  ならべかえ":"")+(item.l?"  ・  リスニング":"");
-  const LR=$("listen");LR.innerHTML="";LR.classList.add("hide");
-  $("qtext").textContent=item.l?"音声をきいて、意味が合うものをえらぼう。":item.q;
-  if(item.l){LR.classList.remove("hide");addSpeak(LR,item.l,"▶ きく",0.9,true);addSpeak(LR,item.l,"ゆっくり",0.6);setTimeout(()=>{if(busy)speak(item.l,0.9)},350)}
-  $("fb").innerHTML="";$("next").classList.add("hide");
-  const box=$("choices");box.innerHTML="";
-  let answered=false;
-  /* 答えが出たあとの共通処理 */
-  function finish(right){
-    answered=true;
-    record(item,right);
-    if(!right){S.hearts--;addNote(item)}
-    else if(!S.g)removeNote(item);
-    $("fb").innerHTML='<div class="res" style="color:'+(right?"var(--ok)":"var(--ng)")+'">'+(right?"正解!":"ざんねん…")+'</div>'+
-      (item.o&&!right?'<div style="margin:4px 0">正しい文: <b>'+ansText(item)+'</b></div>':'')+
-      (item.l?'<div style="margin:4px 0">英文: <b>'+item.l+'</b></div>':'')+item.e;
-    if(!item.l){const st=speakText(item);if(TTS&&st){LR.classList.remove("hide");addSpeak(LR,st,"🔊 正しい文を聞く",0.9)}}
-    if(right)onRight();else onWrong();
-    draw();save();
-    const nx=$("next");nx.classList.remove("hide");
-    nx.textContent=S.hearts<=0?"気絶してしまった…":"つぎへ";
-    nx.onclick=()=>{
-      if(S.hearts<=0){closeQ();faint();return}
-      if(after)after(right);else closeQ();
-    };
-  }
-  if(item.o){
-    const words=item.o.map((w,i)=>({w,i}));
-    for(let t=0;t<10;t++){
-      for(let i=words.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[words[i],words[j]]=[words[j],words[i]]}
-      if(words.map(o=>o.w).join(" ")!==item.o.join(" "))break;
-    }
-    let placed=[];
-    const slot=document.createElement("div");slot.className="slot";
-    const bank=document.createElement("div");bank.className="bank";
-    const ctl=document.createElement("div");ctl.className="row";ctl.style.marginTop="10px";
-    const check=document.createElement("button");check.className="btn key";check.textContent="こたえあわせ";check.style.flex="1";
-    const reset=document.createElement("button");reset.className="btn";reset.textContent="やりなおし";
-    ctl.appendChild(check);ctl.appendChild(reset);
-    const render=()=>{
-      slot.innerHTML="";bank.innerHTML="";
-      placed.forEach(o=>{
-        const b=document.createElement("button");b.className="btn w";b.textContent=o.w;
-        b.onclick=()=>{if(answered)return;placed=placed.filter(x=>x!==o);render()};
-        slot.appendChild(b);
-      });
-      if(placed.length===words.length){const e=document.createElement("span");e.className="endmark";e.textContent=item.end||".";slot.appendChild(e)}
-      if(!placed.length){const h=document.createElement("span");h.className="sub";h.textContent="下のことばをタップして、文をつくろう";slot.appendChild(h)}
-      words.filter(o=>!placed.includes(o)).forEach(o=>{
-        const b=document.createElement("button");b.className="btn w";b.textContent=o.w;
-        b.onclick=()=>{if(answered)return;placed.push(o);render()};
-        bank.appendChild(b);
-      });
-      check.disabled=answered||placed.length!==words.length;
-      check.style.opacity=check.disabled?".45":"1";
-    };
-    reset.onclick=()=>{if(!answered){placed=[];render()}};
-    check.onclick=()=>{
-      if(answered||placed.length!==words.length)return;
-      const right=placed.map(o=>o.w).join(" ")===item.o.join(" ");
-      slot.classList.add(right?"ok":"ng");
-      finish(right);render();reset.disabled=true;
-    };
-    box.appendChild(slot);box.appendChild(bank);box.appendChild(ctl);
-    render();
-  }else{
-    const order=item.c.map((t,i)=>({t,ok:i===item.a}));
-    for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
-    order.forEach(o=>{
-      const b=document.createElement("button");b.className="btn";b.textContent=o.t;
-      b.onclick=()=>{
-        if(answered)return;
-        [...box.children].forEach((el,i)=>{if(order[i].ok)el.classList.add("ok")});
-        if(!o.ok)b.classList.add("ng");
-        finish(o.ok);
-      };
-      box.appendChild(b);
-    });
-  }
-  $("overlay").classList.add("on");
+  quizAsk({item:pick(),tag:tag+(S.bossRound?"  "+S.bossRound+"/3":""),retry:!S.g,
+    onGraduate:n=>say("ノートから1問、卒業!(のこり"+n+"問)"),
+    onResult(right){if(!right)S.hearts--;if(right)onRight();else onWrong();draw();save()},
+    nextLabel:()=>S.hearts<=0?"気絶してしまった…":"つぎへ",
+    onNext(right){if(S.hearts<=0){closeQ();faint();return}if(after)after(right);else closeQ()}});
 }
-function closeQ(){if(TTS)speechSynthesis.cancel();$("overlay").classList.remove("on");busy=false;draw()}
+function closeQ(){quizClose();busy=false;draw()}
 function faint(){
   S.hearts=3;S.bossRound=0;
   const m=FLOORS[S.floor];
@@ -440,16 +334,6 @@ function clearAll(){
 }
 
 /* ===== ノート ===== */
-function addNote(item){
-  if(notebook.some(n=>n.q===item.q))return;
-  notebook.push({q:item.q,a:ansText(item),e:item.e});
-  store.set("notebook",notebook);
-}
-function removeNote(item){
-  const n=notebook.length;
-  notebook=notebook.filter(x=>x.q!==item.q);
-  if(notebook.length!==n){store.set("notebook",notebook);say("ノートから1問、卒業!(のこり"+notebook.length+"問)")}
-}
 function renderNB(){
   const el=$("nblist");
   el.innerHTML=notebook.length?notebook.map(n=>'<div class="item"><div class="q">'+n.q+'</div><div class="a">答え: '+n.a+'</div><div class="e">'+n.e+'</div></div>').join(""):'<div class="sub">まだありません。</div>';
@@ -514,7 +398,9 @@ $("map").addEventListener("touchend",e=>{
   if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
   move(Math.abs(dx)>Math.abs(dy)?(dx>0?"r":"l"):(dy>0?"d":"u"));
 });
-setGrade(grade);show("title");
+setGrade(grade);show("title");buildVoiceUI($("voicebox"));
+try{const c=document.createElement("canvas");if(!(c.getContext("webgl2")||c.getContext("webgl")))$("to3d").classList.add("hide")}catch(e){$("to3d").classList.add("hide")}
+if(/[?&]send=1/.test(location.search))$("opensend").click();
 </script>
 </body>
 </html>

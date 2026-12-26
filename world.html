@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>英語ダンジョン 3D ・ えいごの島</title>
+<style>
+/* 色は「紙の色+墨+朱1色」。影ではなく細い線で区切る */
+:root{--paper:#f6f1e4;--paper2:#ece4d0;--ink:#2b2a26;--sub:#6f6a5c;--line:#cfc6b0;--key:#c8553d;--ok:#3f7d57;--ng:#b3402f;
+  --panel:#f6f1e4;--text:#2b2a26;--bg:#cfe3e6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;font-size:16px;line-height:1.6;overscroll-behavior:none;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hide{display:none!important}
+/* 共通の部品(問題画面でも使う) */
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:16px}
+.btn{background:var(--paper);border:1px solid var(--ink);border-radius:6px;padding:10px 16px;min-height:48px}
+.btn.key{background:var(--key);border-color:var(--key);color:#fff;font-weight:700}
+.btn:active{opacity:.7}
+.btn:disabled{opacity:.45}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.sub{color:var(--sub);font-size:14px}
+/* HUD */
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top)) 10px 0;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+#hud>*{pointer-events:auto}
+.bar{background:var(--paper);border:1px solid var(--ink);border-radius:6px;padding:6px 12px;font-size:15px;min-height:40px;display:flex;align-items:center;gap:10px}
+#hearts{color:var(--key);font-size:20px;letter-spacing:2px}
+#zonebar{position:fixed;left:50%;transform:translateX(-50%);top:calc(56px + env(safe-area-inset-top));max-width:92vw;text-align:center;pointer-events:none}
+#zonebar .bar{display:inline-flex;font-size:15px}
+@media(max-width:600px){#zonebar{top:auto;bottom:calc(170px + env(safe-area-inset-bottom));max-width:80vw}}
+#mini{width:116px;height:116px;border:1px solid var(--ink);border-radius:6px;background:var(--paper)}
+#toast{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);background:var(--paper);border:1px solid var(--ink);border-radius:6px;padding:14px 22px;font-size:18px;font-weight:700;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s}
+#toast.on{opacity:1}
+/* 操作 */
+#stick{position:fixed;left:calc(22px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;border:1px solid var(--ink);background:rgba(246,241,228,.6)}
+#knob{position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:var(--paper);border:1px solid var(--ink)}
+#act{position:fixed;right:calc(22px + env(safe-area-inset-right));bottom:calc(40px + env(safe-area-inset-bottom));min-width:96px;min-height:64px}
+/* はじまりの画面 */
+#start,#panelview{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(207,227,230,.82);z-index:20}
+#start .panel,#panelview .panel{width:100%;max-width:440px;max-height:100%;overflow:auto}
+h1{font-size:26px;margin:0 0 4px;font-weight:700}
+h2{font-size:18px;margin:0 0 8px}
+.grades{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 14px}
+.grades .btn.on,.vbtn.on{background:var(--ink);color:var(--paper)}
+.vlabel{font-size:14px;margin:8px 0 4px}.vrow{display:flex;flex-wrap:wrap;gap:6px}.vrow .btn{width:auto;flex:1 1 40%}
+.item{border-bottom:1px solid var(--line);padding:8px 0}
+.item:last-child{border:0}
+.item .a{color:var(--ok);font-size:15px}
+.item .e{color:var(--sub);font-size:14px}
+/* 問題画面 */
+#overlay{position:fixed;inset:0;background:rgba(43,42,38,.55);display:none;align-items:center;justify-content:center;padding:12px;z-index:30;touch-action:auto}
+#overlay.on{display:flex}
+#quiz{width:100%;max-width:560px;max-height:100%;overflow:auto;border-color:var(--ink)}
+#qtag{color:var(--key);font-size:14px;margin-bottom:4px;font-weight:700}
+#qtext{font-size:22px;margin:6px 0 14px;line-height:1.6}
+#listen{margin:0 0 12px}
+#listen .btn{min-height:44px;padding:8px 16px}
+#choices{display:grid;gap:10px}
+#choices .btn{text-align:left;font-size:18px}
+#choices .btn.ok{border-color:var(--ok);background:#dcebdd}
+#choices .btn.ng{border-color:var(--ng);background:#f2d9d3}
+#fb{margin-top:12px;font-size:16px}
+#fb .res{font-weight:700;font-size:18px}
+#next{margin-top:12px;width:100%}
+.slot{min-height:64px;border:1px dashed var(--ink);border-radius:6px;padding:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.slot.ok{border:1px solid var(--ok)}.slot.ng{border:1px solid var(--ng)}
+.bank{display:flex;flex-wrap:wrap;gap:8px}
+#choices .btn.w{padding:8px 14px;min-height:46px;font-size:18px}
+.endmark{font-size:20px;font-weight:700}
+#lost{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:var(--paper);z-index:50;text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" class="hide">
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="bar"><span id="hearts"></span></div>
+    <div class="bar" style="font-size:15px;color:var(--key)">◆ かけら <b id="gems">0</b></div>
+    <button class="btn" id="menu" style="min-height:40px;padding:4px 12px">メニュー</button>
+  </div>
+  <canvas id="mini" width="232" height="232"></canvas>
+</div>
+<div id="zonebar" class="hide"><div class="bar" id="zonetext"></div></div>
+<div id="toast"></div>
+<div id="stick" class="hide"><div id="knob"></div></div>
+<button class="btn key hide" id="act">しらべる</button>
+
+<div id="start">
+  <div class="panel">
+    <h1>えいごの島</h1>
+    <div class="sub">島を歩いて、モンスターの出す英語の問題にこたえよう。単元ごとの番人をたおすと、スタンプがもらえるよ。</div>
+    <div class="sub" style="margin-top:10px">学年をえらぶ</div>
+    <div class="grades" id="grades">
+      <button class="btn" data-g="1">中1</button><button class="btn" data-g="2">中2</button><button class="btn" data-g="3">中3</button>
+    </div>
+    <div id="voicebox" style="margin-top:10px"></div>
+    <button class="btn key" id="go" style="width:100%;margin-top:10px">はじめる</button>
+    <div class="sub" style="margin-top:12px">うごかす: 画面の丸いスティック(パソコンは矢印キー / WASD)。モンスターにさわると問題が出ます。</div>
+    <a class="sub" href="index.html" style="display:block;margin-top:8px;color:var(--ink)">→ 2Dの「かんたんモード」で遊ぶ</a>
+  </div>
+</div>
+
+<div id="panelview" class="hide"><div class="panel" id="panelbody"></div></div>
+
+<div id="overlay">
+  <div id="quiz" class="panel">
+    <div id="qtag"></div>
+    <div id="qtext"></div>
+    <div id="listen" class="row hide"></div>
+    <div id="choices"></div>
+    <div id="fb"></div>
+    <button class="btn key hide" id="next">つぎへ</button>
+  </div>
+</div>
+
+<div id="lost"><div><h2>画面がとまってしまいました</h2><div class="sub" style="margin-bottom:12px">もう一度ひらいてね。進み具合は残っています。</div><button class="btn key" onclick="location.reload()">もう一度ひらく</button></div></div>
+
+<script src="three.min.js"></script>
+<script src="questions.js"></script>
+<script src="codec.js"></script>
+<script src="quiz.js"></script>
+<script src="world.js"></script>
+</body>
+</html>
