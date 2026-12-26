@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>英語ダンジョン 先生用</title>
+<style>
+:root{--bg:#f6f3ec;--panel:#fff;--line:#d9d2c3;--text:#2a2620;--sub:#7a7365;--key:#b4701c;--ok:#e3f1e6;--mid:#fbefd2;--ng:#f6d9d6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Sans","Yu Gothic",system-ui,sans-serif;font-size:15px;line-height:1.7}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:24px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--line)}
+.sub{color:var(--sub);font-size:13px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+textarea{width:100%;min-height:110px;border:1px solid var(--line);border-radius:6px;padding:8px;font-size:13px;font-family:ui-monospace,Menlo,monospace}
+button,select{font:inherit;border:1px solid var(--line);background:#fff;border-radius:6px;padding:8px 14px;cursor:pointer}
+button.key{background:var(--key);border-color:var(--key);color:#fff;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+table{border-collapse:collapse;width:100%;background:var(--panel);font-size:14px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:center;white-space:nowrap}
+th{background:#efe9db;font-weight:600}
+td.l,th.l{text-align:left}
+.g{background:var(--ok)}.m{background:var(--mid)}.b{background:var(--ng)}
+.wrap{overflow-x:auto}
+#msg{margin-top:8px;font-size:14px}
+.warn{color:#a3301f}
+tfoot td{font-weight:700;background:#f4efe3}
+</style>
+</head>
+<body>
+<main>
+  <h1>英語ダンジョン 先生用</h1>
+  <div class="sub">生徒が作った「記録コード」を貼ると、クラスの正答率が集計されます。このページ自体には、生徒のデータは入っていません(貼った分は、このブラウザの中にだけ残ります)。</div>
+
+  <h2>1. 記録コードを貼る</h2>
+  <div class="box">
+    <textarea id="paste" placeholder="Classroom のコメントなどを、そのまま貼りつけてOK。コードだけを自動で見つけます。"></textarea>
+    <div class="row">
+      <button class="key" id="go">集計する</button>
+      <button id="csv">CSVで保存</button>
+      <button id="wipe">貼った記録を全部消す</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+
+  <div id="out" hidden>
+    <div class="row" style="margin-top:20px">
+      <label>学年 <select id="gsel"><option value="1">中1</option><option value="2">中2</option><option value="3">中3</option></select></label>
+      <span class="sub" id="summary"></span>
+    </div>
+
+    <h2>2. 単元ごとの正答率(生徒 × 単元)</h2>
+    <div class="sub">緑=80%以上 / 黄=60〜79% / 赤=60%未満。カッコ内は答えた問題数。「ぜんぶ」は単元を決めずに遊んだ分です。</div>
+    <div class="wrap"><table id="t_unit"></table></div>
+
+    <h2>3. 問題の種類ごとの正答率</h2>
+    <div class="wrap"><table id="t_type"></table></div>
+
+    <h2>4. クラスでよく間違えた問題</h2>
+    <div class="sub">この学年のクラス全体の、間違いの多い順(上位15問)。生徒が送った上位40問までが対象です。</div>
+    <div class="wrap"><table id="t_miss"></table></div>
+  </div>
+</main>
+
+<script src="questions.js"></script>
+<script src="codec.js"></script>
+<script>
+const KEY="edg_teacher_records";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const byId={};for(const g in Q)Q[g].forEach(x=>byId[x.id]=x);
+let recs=(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}})();
+const saveRecs=()=>{try{localStorage.setItem(KEY,JSON.stringify(recs))}catch(e){}};
+const pct=(c,n)=>n?Math.round(c*100/n):null;
+const cls=p=>p===null?"":p>=80?"g":p>=60?"m":"b";
+const cell=(c,n)=>{const p=pct(c,n);return p===null?'<td>-</td>':'<td class="'+cls(p)+'">'+p+'% <span class="sub">('+n+')</span></td>'};
+const rid=r=>r.w[0]+"年"+r.w[1]+"組"+r.w[2]+"番";
+const who=r=>rid(r)+(r.w[3]?" "+r.w[3]:"");
+
+/* 貼りつけた文章からコードを探して読み取る(同じ生徒は新しいほうを残す) */
+async function ingest(text){
+  const found=text.match(CODE_RE)||[];
+  let ok=0,bad=0,old=0;
+  for(const c of found){
+    const p=await readCode(c);
+    if(!p||!(p.w[1]>=1)||!(p.w[2]>=1)){bad++;continue}
+    const key=p.w[0]+"-"+p.w[1]+"-"+p.w[2];
+    if(recs[key]&&recs[key].t>=p.t){old++;continue}
+    recs[key]=p;ok++;
+  }
+  saveRecs();
+  // 文章の中に「EDG」はあるのにコードとして見つからなかった分(途中で切れた等)
+  const cut=Math.max((text.match(/EDG[12]\./g)||[]).length-found.length,0);
+  return {ok,bad:bad+cut,old,found:found.length};
+}
+
+function unitCols(g){return Array.from({length:UNITS[g].length},(_,i)=>i+1)}
+function acc(r,g,u,t){ // 生徒rの 学年g・単元u(省略で全部)・種類t(省略で全部)の [回答数,正解数]
+  let n=0,c=0;
+  for(const k in r.s){const [kg,ku,kt]=k.split("-");
+    if(+kg!==g)continue;if(u!==undefined&&+ku!==u)continue;if(t&&kt!==t)continue;
+    n+=r.s[k][0];c+=r.s[k][1]}
+  return [n,c];
+}
+function render(){
+  const g=+$("gsel").value;
+  const all=Object.values(recs);
+  const rows=all.slice().sort((a,b)=>a.w[1]-b.w[1]||a.w[2]-b.w[2]).filter(r=>acc(r,g)[0]>0);
+  $("out").hidden=!all.length;
+  $("summary").textContent="記録を送った生徒 "+all.length+"人(この学年のデータあり "+rows.length+"人)";
+  const units=unitCols(g);
+  let h='<thead><tr><th class="l">生徒</th><th>全体</th>'+units.map(u=>'<th title="'+esc(UNITS[g][u-1])+'">Unit'+u+'</th>').join("")+'<th>ぜんぶ</th><th>スタンプ</th></tr></thead><tbody>';
+  const tot={all:[0,0],u:{},z:[0,0]};
+  rows.forEach(r=>{
+    const a=acc(r,g);tot.all[0]+=a[0];tot.all[1]+=a[1];
+    h+='<tr><td class="l">'+esc(who(r))+'</td>'+cell(a[1],a[0]);
+    units.forEach(u=>{const x=acc(r,g,u);tot.u[u]=tot.u[u]||[0,0];tot.u[u][0]+=x[0];tot.u[u][1]+=x[1];h+=cell(x[1],x[0])});
+    const z=acc(r,g,0);tot.z[0]+=z[0];tot.z[1]+=z[1];h+=cell(z[1],z[0]);
+    h+='<td>'+(r.p||[]).filter(k=>k.startsWith(g+"-")).length+'/'+units.length+'</td></tr>';
+  });
+  h+='</tbody><tfoot><tr><td class="l">クラス全体</td>'+cell(tot.all[1],tot.all[0])+units.map(u=>{const x=tot.u[u]||[0,0];return cell(x[1],x[0])}).join("")+cell(tot.z[1],tot.z[0])+'<td></td></tr></tfoot>';
+  $("t_unit").innerHTML=rows.length?h:'<tr><td>この学年のデータはまだありません。</td></tr>';
+  const T=["c","o","l"];
+  let h2='<thead><tr><th class="l">生徒</th>'+T.map(t=>'<th>'+TYPE_NAME[t]+'</th>').join("")+'</tr></thead><tbody>';
+  const tt={c:[0,0],o:[0,0],l:[0,0]};
+  rows.forEach(r=>{h2+='<tr><td class="l">'+esc(who(r))+'</td>'+T.map(t=>{const x=acc(r,g,undefined,t);tt[t][0]+=x[0];tt[t][1]+=x[1];return cell(x[1],x[0])}).join("")+'</tr>'});
+  h2+='</tbody><tfoot><tr><td class="l">クラス全体</td>'+T.map(t=>cell(tt[t][1],tt[t][0])).join("")+'</tr></tfoot>';
+  $("t_type").innerHTML=rows.length?h2:'<tr><td>-</td></tr>';
+  const agg={};
+  all.forEach(r=>Object.entries(r.m||{}).forEach(([id,v])=>{const q=byId[id];if(!q||q.g!==g)return;
+    const a=agg[id]=agg[id]||{tries:0,miss:0,people:0};a.tries+=v[0];a.miss+=v[1];if(v[1]>0)a.people++}));
+  const top=Object.entries(agg).filter(([,a])=>a.miss>0).sort((a,b)=>b[1].miss-a[1].miss||b[1].people-a[1].people).slice(0,15);
+  let h3='<thead><tr><th>順</th><th class="l">問題</th><th>単元</th><th>間違えた人</th><th>間違い回数</th><th>正答率</th></tr></thead><tbody>';
+  top.forEach(([id,a],i)=>{const q=byId[id];const txt=q.l?("(リスニング) "+q.l):q.o?("(ならべかえ) "+q.q):q.q;
+    h3+='<tr><td>'+(i+1)+'</td><td class="l" style="white-space:normal">'+esc(txt)+'</td><td>'+(q.u?'Unit'+q.u:'ぜんぶ')+'</td><td>'+a.people+'人</td><td>'+a.miss+'回</td>'+cell(a.tries-a.miss,a.tries)+'</tr>'});
+  $("t_miss").innerHTML=top.length?h3+'</tbody>':'<tr><td>間違いの記録はまだありません。</td></tr>';
+}
+
+function csv(){
+  const g=+$("gsel").value,units=unitCols(g);
+  const head=["学年","組","番号","名前","回答数","正答率"].concat(units.map(u=>"Unit"+u+"正答率"),["ぜんぶ正答率","4択","ならべかえ","リスニング","スタンプ数"]);
+  const p=(c,n)=>n?Math.round(c*100/n):"";
+  const lines=[head];
+  Object.values(recs).sort((a,b)=>a.w[1]-b.w[1]||a.w[2]-b.w[2]).filter(r=>acc(r,g)[0]>0).forEach(r=>{
+    const a=acc(r,g);
+    lines.push([r.w[0],r.w[1],r.w[2],r.w[3]||"",a[0],p(a[1],a[0])].concat(
+      units.map(u=>{const x=acc(r,g,u);return p(x[1],x[0])}),
+      [(()=>{const x=acc(r,g,0);return p(x[1],x[0])})()],
+      ["c","o","l"].map(t=>{const x=acc(r,g,undefined,t);return p(x[1],x[0])}),
+      [(r.p||[]).filter(k=>k.startsWith(g+"-")).length]));
+  });
+  // Excel で数式として解釈されないよう、先頭が = + - @ の文字には ' をつける
+  const q=v=>{let s=String(v);if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  const text="\uFEFF"+lines.map(l=>l.map(q).join(",")).join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));
+  a.download="eigo-dungeon-中"+g+".csv";a.click();URL.revokeObjectURL(a.href);
+}
+
+$("go").onclick=async()=>{
+  const r=await ingest($("paste").value);
+  const parts=[];
+  if(r.ok)parts.push("<b>"+r.ok+"件</b>を取り込みました");
+  if(r.old)parts.push(r.old+"件は、すでに新しい記録があるので読みとばしました");
+  if(r.bad)parts.push('<span class="warn">'+r.bad+"件は読み取れませんでした(途中で切れた・書きかえられた可能性があります。生徒にもう一度送ってもらってください)</span>");
+  if(!r.found&&!r.bad)parts.push("記録コードが見つかりませんでした");
+  $("msg").innerHTML=parts.join(" / ");
+  $("paste").value="";
+  const first=Object.values(recs)[0];if(first&&!$("out").dataset.set){$("gsel").value=first.w[0];$("out").dataset.set=1}
+  render();
+};
+$("gsel").onchange=render;
+$("csv").onclick=csv;
+$("wipe").onclick=()=>{if(confirm("貼りつけて取り込んだ記録を、このブラウザからすべて消します。よろしいですか?")){recs={};saveRecs();render();$("msg").textContent="消しました。"}};
+{const f=Object.values(recs)[0];if(f)$("gsel").value=f.w[0]}
+render();
+</script>
+</body>
+</html>
