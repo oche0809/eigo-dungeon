@@ -28,6 +28,8 @@ h2{font-size:20px;margin:0 0 8px}
 .units .btn.on{border-color:var(--key);color:var(--key);font-weight:700}
 .units .btn .st{color:var(--key);white-space:nowrap}
 @media(min-width:600px){.units{grid-template-columns:1fr 1fr}}
+#listen{margin:0 0 12px}
+#listen .btn{min-height:44px;padding:8px 16px}
 .slot{min-height:64px;border:1px dashed var(--line);border-radius:10px;padding:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .slot.ok{border-color:var(--ok);border-style:solid}.slot.ng{border-color:var(--ng);border-style:solid}
 .bank{display:flex;flex-wrap:wrap;gap:8px}
@@ -97,7 +99,7 @@ h2{font-size:20px;margin:0 0 8px}
   <button class="btn" id="cont">つづきから</button>
   <button class="btn" id="retry">まちがいノートで再挑戦</button>
   <button class="btn" id="opennb">まちがいノートを見る <span id="nbcount"></span></button>
-  <div class="sub center">矢印キー・ボタン・スワイプで動けます。記録はこの端末に自動で保存されます。</div>
+  <div class="sub center">矢印キー・ボタン・スワイプで動けます。記録はこの端末に自動で保存されます。リスニング問題は音が出ます(消音にしていないか確認してね)。</div>
 </section>
 
 <section id="game" class="hide">
@@ -134,6 +136,7 @@ h2{font-size:20px;margin:0 0 8px}
   <div id="quiz" class="panel">
     <div id="qtag"></div>
     <div id="qtext"></div>
+    <div id="listen" class="row hide"></div>
     <div id="choices"></div>
     <div id="fb"></div>
     <button class="btn key hide" id="next">つぎへ</button>
@@ -506,6 +509,63 @@ O(7,"鳥だったらいいのに。",["I","wish","I","were","a","bird"],".","I w
 ]};
 for(const g in ORDER){Q[g].push(...ORDER[g])}
 
+/* ===== リスニング Li(単元, 読み上げる英文, 日本語の選択肢, 正解番号, 解説) ===== */
+const Li=(u,t,c,a,e)=>({u,l:t,q:"(リスニング) "+t,c,a,e});
+const LISTEN={
+1:[
+Li(1,"I can play the piano.",["私はピアノをひけます。","私はピアノをひけません。","私はピアノが好きです。","私はピアノを持っていません。"],0,"can =「〜できる」。can't なら「できない」です。"),
+Li(1,"I'm from Kyoto.",["私は京都出身です。","私は京都に行きたいです。","私は京都が好きです。","私は京都に住んでいません。"],0,"I'm from ~. =「私は〜出身です」。"),
+Li(2,"Do you like cats?",["あなたはねこが好きですか。","あなたはねこを飼っていますか。","あなたはねこをかけますか。","あなたはねこが見えますか。"],0,"Do you like ~? =「〜が好きですか」。"),
+Li(2,"Can you swim?",["あなたは泳げますか。","あなたは泳ぎますか。","あなたは泳ぎたいですか。","あなたは泳いでいますか。"],0,"Can you ~? =「〜できますか」。"),
+Li(3,"What do you want?",["あなたは何がほしいですか。","あなたは何が好きですか。","あなたは何をしますか。","あなたはどこに行きたいですか。"],0,"What do you want? =「何がほしいですか」。"),
+Li(3,"I like playing soccer.",["私はサッカーをすることが好きです。","私はサッカーをしたいです。","私はサッカーをしています。","私はサッカーを見ることが好きです。"],0,"like + 動詞の ing 形 =「〜することが好き」。"),
+Li(4,"She is my sister.",["彼女は私の姉[妹]です。","彼は私の兄[弟]です。","彼女は私の友達です。","彼女は私の先生です。"],0,"she =「彼女」、sister =「姉・妹」。"),
+Li(4,"Who is he?",["彼はだれですか。","彼女はだれですか。","彼はどこですか。","彼は何ですか。"],0,"Who =「だれ」、he =「彼」。"),
+Li(5,"Don't run here.",["ここで走ってはいけません。","ここで走りましょう。","ここで走ってください。","ここで走っていますか。"],0,"Don't + 動詞の原形 =「〜してはいけない」。"),
+Li(5,"Where is my bag?",["私のかばんはどこですか。","私のかばんはいつですか。","これは私のかばんですか。","私のかばんはあそこにあります。"],0,"Where =「どこ」。"),
+Li(6,"He plays tennis every day.",["彼は毎日テニスをします。","私は毎日テニスをします。","彼は毎日テニスを見ます。","彼はテニスをしません。"],0,"plays の s は主語が3人称単数(he)のしるしです。"),
+Li(6,"She doesn't like milk.",["彼女は牛乳が好きではありません。","彼女は牛乳が好きです。","私は牛乳が好きではありません。","彼女は牛乳を飲みます。"],0,"doesn't + 動詞の原形 =「〜しない」(3人称単数)。"),
+Li(7,"I played soccer yesterday.",["私は昨日サッカーをしました。","私は昨日サッカーを見ました。","私は毎日サッカーをします。","私は明日サッカーをします。"],0,"played は過去形。yesterday =「昨日」。"),
+Li(7,"Did you watch TV last night?",["あなたは昨夜テレビを見ましたか。","あなたは今夜テレビを見ますか。","あなたは昨夜テレビを消しましたか。","あなたは毎晩テレビを見ますか。"],0,"Did you ~? =「〜しましたか」。last night =「昨夜」。"),
+Li(8,"I am cooking now.",["私はいま料理をしています。","私は昨日料理をしました。","私は料理をしたいです。","私は料理をすることができます。"],0,"am + ing =「いま〜している」。"),
+Li(8,"What are you doing?",["あなたは何をしているところですか。","あなたは何がほしいですか。","あなたはどこにいますか。","あなたは何をしましたか。"],0,"What are you doing? =「何をしていますか」。")
+],
+2:[
+Li(1,"I visited Kyoto last year.",["私は去年京都を訪れました。","私は来年京都を訪れるつもりです。","私は京都に住んでいます。","私は京都を訪れたいです。"],0,"visited は過去形。last year =「去年」。"),
+Li(1,"That sounds good.",["それはよさそうですね。","それはよく見えません。","それはよいものでした。","それはおかしいです。"],0,"sound + 形容詞 =「〜に聞こえる、〜そうだ」。"),
+Li(2,"I like reading books.",["私は本を読むことが好きです。","私は本を書くことが好きです。","私は本を買いたいです。","私は本を読んでいます。"],0,"like + 動名詞(ing)=「〜することが好き」。"),
+Li(2,"I think he is kind.",["私は彼は親切だと思います。","私は彼を知っています。","私は彼が親切だったと思います。","彼は私が親切だと思っています。"],0,"I think (that) ~ =「〜だと思う」。"),
+Li(3,"I'm going to visit my grandmother tomorrow.",["私は明日祖母を訪ねるつもりです。","私は昨日祖母を訪ねました。","私は祖母を訪ねたことがあります。","私の祖母は明日来ます。"],0,"be going to ~ =「〜するつもり」。tomorrow =「明日」。"),
+Li(3,"It will be sunny tomorrow.",["明日は晴れるでしょう。","昨日は晴れでした。","明日は雨が降るでしょう。","今日は晴れています。"],0,"will + 動詞の原形 =「〜でしょう」。"),
+Li(4,"There are two dogs in the park.",["公園に犬が2匹います。","公園に犬が1匹います。","私は犬を2匹飼っています。","犬は公園が好きです。"],0,"There are + 複数の名詞 =「〜がいる」。"),
+Li(4,"He showed me his pictures.",["彼は私に自分の写真を見せてくれました。","私は彼に写真を見せました。","彼は写真をとっています。","彼は私の写真を見ています。"],0,"show + 人 + もの =「(人)に(もの)を見せる」。"),
+Li(5,"You must not run here.",["ここで走ってはいけません。","ここで走らなければなりません。","ここで走らなくてもよいです。","ここで走ってもよいです。"],0,"must not =「〜してはいけない」。"),
+Li(5,"I have to go home now.",["私はもう家に帰らなければなりません。","私は家に帰りたいです。","私は家に帰りました。","私は家に帰らなくてもよいです。"],0,"have to ~ =「〜しなければならない」。"),
+Li(6,"I went to the park to play soccer.",["私はサッカーをしに公園へ行きました。","私は公園でサッカーを見ました。","私は公園でサッカーをしています。","私は公園へ行きたいです。"],0,"to + 動詞の原形 =「〜するために」。"),
+Li(6,"I was happy because I won the game.",["試合に勝ったので私はうれしかったです。","試合に負けて私は悲しかったです。","私は試合に勝ちたいです。","私は試合を見てうれしかったです。"],0,"because =「〜なので」。won は win の過去形です。"),
+Li(7,"Tom is taller than Ken.",["トムはケンより背が高いです。","ケンはトムより背が高いです。","トムはケンと同じくらいの背です。","トムはクラスでいちばん背が高いです。"],0,"taller than =「〜より背が高い」。"),
+Li(7,"This is the most interesting book.",["これはいちばんおもしろい本です。","これはとてもおもしろい本です。","これはもっとおもしろい本です。","これはおもしろくない本です。"],0,"the most + 形容詞 =「いちばん〜」。"),
+Li(8,"I want you to help me.",["私はあなたに手伝ってほしいです。","私はあなたを手伝いたいです。","あなたは私を手伝いました。","私はあなたに手伝ってもらいました。"],0,"want + 人 + to ~ =「(人)に〜してほしい」。"),
+Li(8,"This room is used by students.",["この部屋は生徒に使われています。","この部屋を生徒が作りました。","この部屋は大きいです。","私は生徒にこの部屋を使わせました。"],0,"is used by ~ =「〜に使われている」(受け身)。")
+],
+3:[
+Li(1,"This castle was built two hundred years ago.",["この城は200年前に建てられました。","この城は200年前に壊されました。","この城は200年あります。","私は200年前に城を建てました。"],0,"was built =「建てられた」(受け身)。"),
+Li(1,"My mother let me use her phone.",["母は私に自分の電話を使わせてくれました。","私は母に電話をしました。","母は私に電話を買ってくれました。","私は母の電話を使えませんでした。"],0,"let + 人 + 動詞の原形 =「(人)に〜させる」。"),
+Li(2,"I have already finished my homework.",["私はもう宿題を終えました。","私はまだ宿題を終えていません。","私は宿題を終えたいです。","私は昨日宿題を終えました。"],0,"have already + 過去分詞 =「もう〜した」。"),
+Li(2,"Have you ever been to Okinawa?",["あなたは沖縄へ行ったことがありますか。","あなたは沖縄へ行きたいですか。","あなたは沖縄に住んでいますか。","あなたは沖縄から来ましたか。"],0,"Have you ever been to ~? =「〜へ行ったことがありますか」。"),
+Li(3,"I have lived here for ten years.",["私は10年間ここに住んでいます。","私は10年前ここに住んでいました。","私は10歳からここに住んでいます。","私は10年間ここを訪れています。"],0,"have lived for ~ =「〜の間ずっと住んでいる」(継続)。"),
+Li(3,"I don't know how to use it.",["私はそれの使い方がわかりません。","私はそれを使いたくありません。","私はそれを使いません。","私はそれをどこで使うか知りません。"],0,"how to ~ =「〜のしかた」。"),
+Li(4,"I have a friend who lives in Canada.",["私にはカナダに住んでいる友達がいます。","私はカナダに住んでいます。","私は友達とカナダに行きました。","私の友達はカナダが好きです。"],0,"who lives in Canada が a friend を後ろから説明しています。"),
+Li(4,"This is the bus that goes to the station.",["これは駅へ行くバスです。","これは駅から来るバスです。","私は駅へバスで行きます。","駅にバスがあります。"],0,"that goes to the station が the bus を説明しています。"),
+Li(5,"This is the book that I bought yesterday.",["これは私が昨日買った本です。","これは私が昨日読んだ本です。","これは昨日買う予定の本です。","これは私にくれた本です。"],0,"that I bought yesterday が the book を説明しています。"),
+Li(5,"The movie we saw was great.",["私たちが見た映画はすばらしかったです。","私たちは映画を見たいです。","その映画は私たちを見ました。","私たちが見る映画はすばらしいでしょう。"],0,"The movie (that) we saw =「私たちが見た映画」。"),
+Li(6,"Do you know the girl standing there?",["そこに立っている女の子を知っていますか。","その女の子はどこに住んでいますか。","あなたはそこに立っていましたか。","その女の子はあなたを知っていますか。"],0,"standing there が the girl を後ろから説明しています。"),
+Li(6,"Do you know where he lives?",["彼がどこに住んでいるか知っていますか。","彼を知っていますか。","彼はあなたを知っていますか。","彼はどこにいるのですか。"],0,"where he lives =「彼がどこに住んでいるか」(間接疑問)。"),
+Li(7,"If I were you, I would study harder.",["私があなたなら、もっと勉強するでしょう。","私はあなたよりよく勉強します。","もしあなたが勉強するなら、私も勉強します。","あなたは私より勉強するべきです。"],0,"If I were you, ~ =「もし私があなたなら〜」(仮定法)。"),
+Li(7,"I wish I could fly.",["飛べたらいいのに。","私は飛ぶことができます。","私は飛びたくありません。","私はいつも飛んでいます。"],0,"I wish + could ~ =「〜できたらいいのに」。")
+]};
+for(const g in LISTEN){Q[g].push(...LISTEN[g])}
+
 /* ===== 単元の名前(文法のまとまり) ===== */
 const UNITS={
 1:["be動詞・like・can","Are you / Do you / Can you","What do you・like ing・want to","He's / She's・Who's・Is this","命令文・Where・When","3単現の s・Does・doesn't","過去形・Did","現在進行形・過去進行形"],
@@ -545,8 +605,9 @@ function newRetry(){
   enterFloor(0,true);
 }
 function qlist(){
-  if(S.g)return S.unit?Q[S.g].filter(x=>x.u===S.unit):Q[S.g];
-  const all=[].concat(Q[1],Q[2],Q[3]);
+  const ok=x=>TTS||!x.l;            // 音声が使えない端末ではリスニングを出さない
+  if(S.g){const l=(S.unit?Q[S.g].filter(x=>x.u===S.unit):Q[S.g]).filter(ok);return l.length?l:Q[S.g].filter(ok)}
+  const all=[].concat(Q[1],Q[2],Q[3]).filter(ok);
   const l=all.filter(x=>S.pool.includes(x.q));
   return l.length?l:all;
 }
@@ -620,12 +681,35 @@ function pick(){
   const i=pool[Math.floor(Math.random()*pool.length)];
   S.used.push(i);return list[i];
 }
+/* ===== 読み上げ(端末の音声。通信・料金なし) ===== */
+const TTS=("speechSynthesis" in window)&&typeof SpeechSynthesisUtterance!=="undefined";
+let voice=null;
+function pickVoice(){if(!TTS)return;const vs=speechSynthesis.getVoices();voice=vs.find(v=>/^en[-_]US/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null}
+if(TTS){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function speak(t,rate){
+  if(!TTS||!t)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";if(voice)u.voice=voice;u.rate=rate||0.9;speechSynthesis.speak(u)}catch(e){}
+}
+function addSpeak(row,t,label,rate,key){
+  const b=document.createElement("button");b.className="btn"+(key?" key":"");b.textContent=label;
+  b.onclick=()=>speak(t,rate);row.appendChild(b);
+}
+/* 読み上げる英文(4択の穴うめは、答えを入れた文) */
+function speakText(item){
+  if(item.l)return item.l;
+  if(item.o)return item.o.join(" ")+(item.end||".");
+  if(!/\( \)/.test(item.q))return "";
+  let t=item.q.replace(/\([^()]*[ぁ-んァ-ヶ一-龥][^()]*\)/g,"").replace("( )",item.c[item.a]).trim();
+  return /[ぁ-んァ-ヶ一-龥「」]/.test(t)?"":t;
+}
 function ansText(item){return item.o?item.o.join(" ")+(item.end||"."):item.c[item.a]}
 function ask(tag,onRight,onWrong,after){
   busy=true;
   const item=pick();
-  $("qtag").textContent=tag+(S.bossRound?"  "+S.bossRound+"/3":"")+(item.o?"  ・  ならべかえ":"");
-  $("qtext").textContent=item.q;
+  $("qtag").textContent=tag+(S.bossRound?"  "+S.bossRound+"/3":"")+(item.o?"  ・  ならべかえ":"")+(item.l?"  ・  リスニング":"");
+  const LR=$("listen");LR.innerHTML="";LR.classList.add("hide");
+  $("qtext").textContent=item.l?"音声をきいて、意味が合うものをえらぼう。":item.q;
+  if(item.l){LR.classList.remove("hide");addSpeak(LR,item.l,"▶ きく",0.9,true);addSpeak(LR,item.l,"ゆっくり",0.6);setTimeout(()=>{if(busy)speak(item.l,0.9)},350)}
   $("fb").innerHTML="";$("next").classList.add("hide");
   const box=$("choices");box.innerHTML="";
   let answered=false;
@@ -635,7 +719,9 @@ function ask(tag,onRight,onWrong,after){
     if(!right){S.hearts--;addNote(item)}
     else if(!S.g)removeNote(item);
     $("fb").innerHTML='<div class="res" style="color:'+(right?"var(--ok)":"var(--ng)")+'">'+(right?"正解!":"ざんねん…")+'</div>'+
-      (item.o&&!right?'<div style="margin:4px 0">正しい文: <b>'+ansText(item)+'</b></div>':'')+item.e;
+      (item.o&&!right?'<div style="margin:4px 0">正しい文: <b>'+ansText(item)+'</b></div>':'')+
+      (item.l?'<div style="margin:4px 0">英文: <b>'+item.l+'</b></div>':'')+item.e;
+    if(!item.l){const st=speakText(item);if(TTS&&st){LR.classList.remove("hide");addSpeak(LR,st,"🔊 正しい文を聞く",0.9)}}
     if(right)onRight();else onWrong();
     draw();save();
     const nx=$("next");nx.classList.remove("hide");
@@ -700,7 +786,7 @@ function ask(tag,onRight,onWrong,after){
   }
   $("overlay").classList.add("on");
 }
-function closeQ(){$("overlay").classList.remove("on");busy=false;draw()}
+function closeQ(){if(TTS)speechSynthesis.cancel();$("overlay").classList.remove("on");busy=false;draw()}
 function faint(){
   S.hearts=3;S.bossRound=0;
   const m=FLOORS[S.floor];
